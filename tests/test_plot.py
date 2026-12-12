@@ -98,6 +98,9 @@ class PlotChecks(unittest.TestCase):
         main(["inspect", str(self.planar)])
         main(["field", str(self.planar), "--field", "Pressure", "--output-dir", str(self.root / "cli")])
         self.assertTrue((self.root / "cli" / "Pressure.png").is_file())
+        with self.assertRaises(SystemExit) as error:
+            main(["inspect", str(table)])
+        self.assertEqual(error.exception.code, 2)
 
 
 if __name__ == "__main__":

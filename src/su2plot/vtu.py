@@ -50,7 +50,10 @@ def _parse_xml_header(raw):
     if not xml_text.rstrip().endswith("</VTKFile>"):
         xml_text += "\n</VTKFile>"
     xml_text = re.sub(r'(\w+)=\s+"', r'\1="', xml_text)
-    root = ET.fromstring(xml_text)
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        raise VtuFormatError("Invalid VTU XML") from exc
 
     header_type = root.attrib.get("header_type", "UInt32")
     if header_type not in _HEADER_BYTES:
