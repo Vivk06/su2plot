@@ -8,7 +8,9 @@ from .vtu import VtuFormatError
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(prog="su2plot", description="Plot SU2 VTU fields, shapes and numeric tables")
+    parser = argparse.ArgumentParser(
+        prog="su2plot", description="Plot SU2 VTU fields, shapes and numeric tables"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     field = commands.add_parser("field", help="plot a named VTU field")
     field.add_argument("path")
@@ -59,7 +61,13 @@ def main(argv=None):
             elif args.command == "shape":
                 path = plot_shape(args.paths, labels=args.labels, **kwargs)
             else:
-                path = plot_series(args.path, x=args.x, columns=args.columns, log_y=args.log_y, **kwargs)
+                path = plot_series(
+                    args.path,
+                    x=args.x,
+                    columns=args.columns,
+                    log_y=args.log_y,
+                    **kwargs,
+                )
             print(path)
     except (PlotError, VtuFormatError, OSError, ValueError) as exc:
         build_parser().exit(2, f"su2plot: {exc}\n")

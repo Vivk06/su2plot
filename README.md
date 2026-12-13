@@ -1,14 +1,16 @@
 # su2plot
 
-Scope: standalone visualization of SU2 VTU meshes and numeric CSV tables.
-Status: initial Stage 3 candidate. Source of truth: `src/su2plot/` and the command help.
+Scope: SU2 VTU field and shape plots, plus numeric CSV series plots.
+Status: released. Source of truth: `src/su2plot/` and `su2plot --help`.
 
-Install with `python -m pip install .` or `python -m pip install -e .` in an isolated environment. Python 3.11 or newer, NumPy and Matplotlib are required. SU2 and the optimization parent are not required.
+Install with `python -m pip install .` or `python -m pip install -e .` in an isolated environment. Use Python 3.11 or newer with NumPy and Matplotlib. The package runs without SU2 or the optimization parent.
 
 ```python
 from su2plot import plot_field, plot_shape, plot_series, inspect
 
-plot_field("solution.vtu", field="Pressure", output_dir="figures", filename="pressure.png")
+plot_field(
+    "solution.vtu", field="Pressure", output_dir="figures", filename="pressure.png"
+)
 plot_shape(["before.vtu", "after.vtu"], output_dir="figures")
 plot_series("history.csv", x="Iteration", columns=["CL", "CD"], output_dir="figures")
 print(inspect("solution.vtu"))
@@ -24,4 +26,9 @@ su2plot series history.csv --x Iteration --columns CL CD --output-dir figures
 
 When a field name occurs on both points and cells, use `--association`. A vector needs `--component 0` (zero-based) or `--component magnitude`. For matching colour scales across figures, pass the same `--limits MIN MAX`. Output names may end in PNG, PDF or SVG.
 
-Volume cells currently support tetrahedra and hexahedra for planar slices. For a surface slice, the command draws the plane intersection as coloured segments. The library reads SU2's VTU XML format without VTK.
+Volume slices support tetrahedra and hexahedra. Surface slices draw plane intersections as coloured segments. The VTU reader has no VTK dependency.
+
+## Development checks
+
+Run `ruff check --no-cache .`, `ruff format --check --no-cache .` and
+`PYTHONPATH=src python -m unittest discover -s tests` from the checkout.

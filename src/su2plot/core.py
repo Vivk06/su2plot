@@ -33,8 +33,12 @@ def inspect(path):
         "points": len(points),
         "cells": len(mesh.get("cells", ())),
         "bounds": [[float(a.min()), float(a.max())] for a in points.T],
-        "point_fields": {k: 1 if v.ndim == 1 else v.shape[1] for k, v in mesh["point_data"].items()},
-        "cell_fields": {k: 1 if v.ndim == 1 else v.shape[1] for k, v in mesh["cell_data"].items()},
+        "point_fields": {
+            k: 1 if v.ndim == 1 else v.shape[1] for k, v in mesh["point_data"].items()
+        },
+        "cell_fields": {
+            k: 1 if v.ndim == 1 else v.shape[1] for k, v in mesh["cell_data"].items()
+        },
         "cell_types": sorted(set(map(int, mesh.get("cell_types", ())))),
     }
 
@@ -55,16 +59,22 @@ def select_field(mesh, name, association=None, component=None):
     values = np.asarray(mesh[f"{association}_data"][name], dtype=float)
     if values.ndim == 2:
         if component is None:
-            raise PlotError(f"field {name!r} has {values.shape[1]} components; select a component or magnitude")
+            raise PlotError(
+                f"field {name!r} has {values.shape[1]} components; select a component or magnitude"
+            )
         if component == "magnitude":
             values = np.linalg.norm(values, axis=1)
         else:
             try:
                 index = int(component)
             except (TypeError, ValueError) as exc:
-                raise PlotError("component must be a zero-based integer or magnitude") from exc
+                raise PlotError(
+                    "component must be a zero-based integer or magnitude"
+                ) from exc
             if not 0 <= index < values.shape[1]:
-                raise PlotError(f"component {index} is outside 0..{values.shape[1] - 1}")
+                raise PlotError(
+                    f"component {index} is outside 0..{values.shape[1] - 1}"
+                )
             values = values[:, index]
     elif component is not None:
         raise PlotError(f"field {name!r} is scalar; omit component")
@@ -89,9 +99,18 @@ def _cell_faces(mesh):
     """Yield original cell index and polygon faces of surface or volume cells."""
     face_map = {
         10: ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3)),
-        12: ((0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)),
+        12: (
+            (0, 1, 2, 3),
+            (4, 5, 6, 7),
+            (0, 1, 5, 4),
+            (1, 2, 6, 5),
+            (2, 3, 7, 6),
+            (3, 0, 4, 7),
+        ),
     }
-    for i, (cell, kind) in enumerate(zip(mesh.get("cells", ()), mesh.get("cell_types", ()))):
+    for i, (cell, kind) in enumerate(
+        zip(mesh.get("cells", ()), mesh.get("cell_types", ()))
+    ):
         cell = list(map(int, cell))
         kind = int(kind)
         if kind in (5, 9, 7):
@@ -108,9 +127,24 @@ def _slice(mesh, axis, position, values, association):
     sections, samples, filled = [], [], []
     volume_edges = {
         10: ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)),
-        12: ((0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7)),
+        12: (
+            (0, 1),
+            (1, 2),
+            (2, 3),
+            (3, 0),
+            (4, 5),
+            (5, 6),
+            (6, 7),
+            (7, 4),
+            (0, 4),
+            (1, 5),
+            (2, 6),
+            (3, 7),
+        ),
     }
-    for cell_index, (cell, kind) in enumerate(zip(mesh.get("cells", ()), mesh.get("cell_types", ()))):
+    for cell_index, (cell, kind) in enumerate(
+        zip(mesh.get("cells", ()), mesh.get("cell_types", ()))
+    ):
         cell = list(map(int, cell))
         kind = int(kind)
         if kind in volume_edges:
@@ -127,7 +161,9 @@ def _slice(mesh, axis, position, values, association):
             if d0 == 0 and d1 == 0:
                 for node in (a, b):
                     hits.append(pts[node])
-                    vals.append(values[node] if association == "point" else values[cell_index])
+                    vals.append(
+                        values[node] if association == "point" else values[cell_index]
+                    )
             elif d0 == 0:
                 hits.append(pts[a])
                 vals.append(values[a] if association == "point" else values[cell_index])
@@ -137,7 +173,11 @@ def _slice(mesh, axis, position, values, association):
             elif d0 * d1 < 0:
                 t = d0 / (d0 - d1)
                 hits.append(pts[a] + t * (pts[b] - pts[a]))
-                vals.append((1 - t) * values[a] + t * values[b] if association == "point" else values[cell_index])
+                vals.append(
+                    (1 - t) * values[a] + t * values[b]
+                    if association == "point"
+                    else values[cell_index]
+                )
         unique = []
         for p, v in zip(hits, vals):
             if not any(np.allclose(p, q, atol=1e-12) for q, _ in unique):
@@ -194,16 +234,29 @@ def plot_field(
     if slice_axis is not None:
         if slice_axis not in ("x", "y", "z"):
             raise PlotError("slice_axis must be x, y or z")
-        sections, samples, filled = _slice(mesh, slice_axis, float(slice_at), values, association)
+        sections, samples, filled = _slice(
+            mesh, slice_axis, float(slice_at), values, association
+        )
         if not sections:
             raise PlotError("slice misses the mesh")
         keep = [k for k in (0, 1, 2) if k != {"x": 0, "y": 1, "z": 2}[slice_axis]]
         if all(filled):
             collection = PolyCollection(
-                sections, array=samples, cmap=cmap, norm=plt.Normalize(*limits), edgecolors="0.3", linewidths=0.3
+                sections,
+                array=samples,
+                cmap=cmap,
+                norm=plt.Normalize(*limits),
+                edgecolors="0.3",
+                linewidths=0.3,
             )
         else:
-            collection = LineCollection(sections, array=samples, cmap=cmap, norm=plt.Normalize(*limits), linewidths=2)
+            collection = LineCollection(
+                sections,
+                array=samples,
+                cmap=cmap,
+                norm=plt.Normalize(*limits),
+                linewidths=2,
+            )
         ax.add_collection(collection)
         ax.autoscale()
         ax.set_xlabel("xyz"[keep[0]])
@@ -215,7 +268,9 @@ def plot_field(
             pts[order, 0],
             values[order]
             if association == "point"
-            else np.interp(pts[order, 0], [pts[c, 0].mean() for c in mesh["cells"]], values),
+            else np.interp(
+                pts[order, 0], [pts[c, 0].mean() for c in mesh["cells"]], values
+            ),
             lw=1.4,
         )
         ax.set_xlabel("x")
@@ -234,11 +289,20 @@ def plot_field(
             triangulation = mtri.Triangulation(pts[:, 0], pts[:, 1], np.asarray(tri))
             if association == "point":
                 color_artist = ax.tripcolor(
-                    triangulation, values, shading="gouraud", cmap=cmap, vmin=limits[0], vmax=limits[1]
+                    triangulation,
+                    values,
+                    shading="gouraud",
+                    cmap=cmap,
+                    vmin=limits[0],
+                    vmax=limits[1],
                 )
             else:
                 color_artist = ax.tripcolor(
-                    triangulation, facecolors=values[origins], cmap=cmap, vmin=limits[0], vmax=limits[1]
+                    triangulation,
+                    facecolors=values[origins],
+                    cmap=cmap,
+                    vmin=limits[0],
+                    vmax=limits[1],
                 )
             ax.set_xlabel("x")
             ax.set_ylabel("y")
@@ -250,9 +314,15 @@ def plot_field(
             polygons = [pts[face] for _, face in faces]
             cmap_obj = plt.get_cmap(cmap)
             norm = plt.Normalize(*limits)
-            face_values = [np.mean(values[face]) if association == "point" else values[i] for i, face in faces]
+            face_values = [
+                np.mean(values[face]) if association == "point" else values[i]
+                for i, face in faces
+            ]
             collection = Poly3DCollection(
-                polygons, facecolors=cmap_obj(norm(face_values)), linewidths=0.1, edgecolors="0.3"
+                polygons,
+                facecolors=cmap_obj(norm(face_values)),
+                linewidths=0.1,
+                edgecolors="0.3",
             )
             ax.add_collection3d(collection)
             ax.auto_scale_xyz(*pts.T[:3])
@@ -288,7 +358,9 @@ def plot_shape(paths, *, output_dir=".", filename=None, labels=None):
     meshes = [read_vtu(path) for path in paths]
     is_3d = any(np.ptp(np.asarray(m["points"])[:, 2]) > 1e-12 for m in meshes)
     ax = fig.add_subplot(111, projection="3d" if is_3d else None)
-    for path, mesh, label in zip(paths, meshes, labels or [Path(p).stem for p in paths]):
+    for path, mesh, label in zip(
+        paths, meshes, labels or [Path(p).stem for p in paths]
+    ):
         pts = np.asarray(mesh["points"], float)
         cells = mesh.get("cells", ())
         edges = set()
@@ -304,7 +376,9 @@ def plot_shape(paths, *, output_dir=".", filename=None, labels=None):
             ax.add_collection3d(Line3DCollection(segments, linewidths=0.5, label=label))
             ax.auto_scale_xyz(*pts.T[:3])
         else:
-            ax.add_collection(LineCollection([s[:2] for s in segments], linewidths=0.8, label=label))
+            ax.add_collection(
+                LineCollection([s[:2] for s in segments], linewidths=0.8, label=label)
+            )
             ax.autoscale()
     ax.set_xlabel("x")
     ax.set_ylabel("y")
@@ -330,7 +404,9 @@ def read_series(path, x, columns):
         series = {col: np.asarray([float(row[col]) for row in rows]) for col in columns}
     except (TypeError, ValueError) as exc:
         raise PlotError(f"{path}: selected columns must be numeric") from exc
-    if not np.all(np.isfinite(xv)) or any(not np.all(np.isfinite(y)) for y in series.values()):
+    if not np.all(np.isfinite(xv)) or any(
+        not np.all(np.isfinite(y)) for y in series.values()
+    ):
         raise PlotError(f"{path}: selected columns contain nonfinite values")
     return xv, series
 

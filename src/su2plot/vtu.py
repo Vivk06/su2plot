@@ -1,4 +1,4 @@
-"""Read SU2's VTU files without VTK/pyvista/meshio. VTU Float32 data is for visualisation only — use call_summary.json for numbers."""
+"""Read SU2's VTU files without VTK/pyvista/meshio. VTU Float32 data serves visualisation; use call_summary.json for reported values."""
 
 import base64
 import re
@@ -7,9 +7,9 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 __all__ = [
+    "VtuFormatError",
     "read_su2_vtu",
     "triangles",
-    "VtuFormatError",
 ]
 
 _DT = {
@@ -37,7 +37,10 @@ def _parse_xml_header(raw):
     appended = None
     appended_idx = raw.find(b"<AppendedData")
     if appended_idx >= 0:
-        for marker in [b'<AppendedData encoding="raw">\n_', b'<AppendedData encoding="raw">\r\n_']:
+        for marker in [
+            b'<AppendedData encoding="raw">\n_',
+            b'<AppendedData encoding="raw">\r\n_',
+        ]:
             idx = raw.find(marker)
             if idx >= 0:
                 appended = raw[idx + len(marker) :]
@@ -57,20 +60,28 @@ def _parse_xml_header(raw):
 
     header_type = root.attrib.get("header_type", "UInt32")
     if header_type not in _HEADER_BYTES:
-        raise VtuFormatError(f"Unsupported header_type={header_type!r}; expected one of {list(_HEADER_BYTES)}")
+        raise VtuFormatError(
+            f"Unsupported header_type={header_type!r}; expected one of {list(_HEADER_BYTES)}"
+        )
     return root, appended, header_type
 
 
 def _read_array_appended(da, n, appended, hdr_bytes):
     """Read a raw-appended DataArray."""
     if appended is None:
-        raise VtuFormatError('DataArray uses appended format but no <AppendedData encoding="raw"> block found in file')
+        raise VtuFormatError(
+            'DataArray uses appended format but no <AppendedData encoding="raw"> block found in file'
+        )
     dtype = _DT.get(da.attrib["type"])
     if dtype is None:
-        raise VtuFormatError(f"Unsupported data type {da.attrib['type']!r}; supported: {list(_DT)}")
+        raise VtuFormatError(
+            f"Unsupported data type {da.attrib['type']!r}; supported: {list(_DT)}"
+        )
     nc = int(da.attrib.get("NumberOfComponents", "1"))
     off = int(da.attrib["offset"])
-    a = np.frombuffer(appended, dtype=dtype, count=n * nc, offset=off + hdr_bytes).copy()
+    a = np.frombuffer(
+        appended, dtype=dtype, count=n * nc, offset=off + hdr_bytes
+    ).copy()
     return a.reshape(n, nc) if nc > 1 else a
 
 
@@ -78,12 +89,16 @@ def _read_array_inline(da, n):
     """Read an ascii or base64 inline DataArray."""
     dtype = _DT.get(da.attrib["type"])
     if dtype is None:
-        raise VtuFormatError(f"Unsupported data type {da.attrib['type']!r}; supported: {list(_DT)}")
+        raise VtuFormatError(
+            f"Unsupported data type {da.attrib['type']!r}; supported: {list(_DT)}"
+        )
     nc = int(da.attrib.get("NumberOfComponents", "1"))
     fmt = da.attrib.get("format", "ascii")
     text = da.text
     if text is None:
-        raise VtuFormatError(f"Inline DataArray {da.attrib.get('Name', '?')} has no text")
+        raise VtuFormatError(
+            f"Inline DataArray {da.attrib.get('Name', '?')} has no text"
+        )
 
     if fmt == "ascii":
         a = np.fromstring(text.strip(), dtype=dtype, sep=" ")
@@ -97,7 +112,9 @@ def _read_array_inline(da, n):
 
     expected = n * nc
     if a.size < expected:
-        raise VtuFormatError(f"DataArray {da.attrib.get('Name', '?')} has {a.size} values, expected {expected}")
+        raise VtuFormatError(
+            f"DataArray {da.attrib.get('Name', '?')} has {a.size} values, expected {expected}"
+        )
     a = a[:expected]
     return a.reshape(n, nc) if nc > 1 else a
 
@@ -156,7 +173,9 @@ def read_su2_vtu(path):
         if cells_el is not None and ncells > 0:
             by_name = {da.attrib["Name"]: da for da in cells_el.findall("DataArray")}
             offsets = _read_array(by_name["offsets"], ncells, appended, hdr_bytes)
-            conn = _read_array(by_name["connectivity"], int(offsets[-1]), appended, hdr_bytes)
+            conn = _read_array(
+                by_name["connectivity"], int(offsets[-1]), appended, hdr_bytes
+            )
             types = _read_array(by_name["types"], ncells, appended, hdr_bytes)
             all_cell_types.append(types)
             starts = np.concatenate([[0], offsets[:-1]])
@@ -172,7 +191,11 @@ def read_su2_vtu(path):
         "cell_data": all_cell_data,
     }
     if all_cell_types:
-        result["cell_types"] = np.concatenate(all_cell_types) if len(all_cell_types) > 1 else all_cell_types[0]
+        result["cell_types"] = (
+            np.concatenate(all_cell_types)
+            if len(all_cell_types) > 1
+            else all_cell_types[0]
+        )
         result["cells"] = all_cells
     return result
 

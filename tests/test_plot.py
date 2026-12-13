@@ -5,7 +5,16 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from su2plot import PlotError, inspect, plot_field, plot_series, plot_shape, read_series, select_field
+
+from su2plot import (
+    PlotError,
+    inspect,
+    plot_field,
+    plot_series,
+    plot_shape,
+    read_series,
+    select_field,
+)
 from su2plot.cli import main
 from su2plot.vtu import read_su2_vtu
 
@@ -44,7 +53,12 @@ class PlotChecks(unittest.TestCase):
         self.wing = self.root / "wing.vtu"
         write_vtu(self.wing, [(0, 0, 0), (1, 0, 0), (0, 1, 1)], [[0, 1, 2]], [5])
         self.volume = self.root / "volume.vtu"
-        write_vtu(self.volume, [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)], [[0, 1, 2, 3]], [10])
+        write_vtu(
+            self.volume,
+            [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)],
+            [[0, 1, 2, 3]],
+            [10],
+        )
 
     def test_fields_and_inspection(self):
         mesh = read_su2_vtu(self.planar)
@@ -67,7 +81,11 @@ class PlotChecks(unittest.TestCase):
             (self.planar, "Pressure", {}),
             (self.planar, "Region", {"association": "cell"}),
             (self.wing, "Pressure", {}),
-            (self.volume, "Velocity", {"component": "magnitude", "slice_axis": "z", "slice_at": 0.25}),
+            (
+                self.volume,
+                "Velocity",
+                {"component": "magnitude", "slice_axis": "z", "slice_at": 0.25},
+            ),
         ):
             saved = plot_field(
                 path,
@@ -84,7 +102,13 @@ class PlotChecks(unittest.TestCase):
         with self.assertRaisesRegex(PlotError, "requires slice"):
             plot_field(self.volume, field="Pressure", output_dir=out)
         with self.assertRaisesRegex(PlotError, "misses"):
-            plot_field(self.volume, field="Pressure", slice_axis="z", slice_at=3, output_dir=out)
+            plot_field(
+                self.volume,
+                field="Pressure",
+                slice_axis="z",
+                slice_at=3,
+                output_dir=out,
+            )
 
     def test_numeric_series_and_cli(self):
         table = self.root / "series.csv"
@@ -93,10 +117,24 @@ class PlotChecks(unittest.TestCase):
         np.testing.assert_allclose(x, [1, 2])
         np.testing.assert_allclose(series["CD"], [0.03, 0.02])
         self.assertTrue(
-            plot_series(table, x="Iteration", columns=["CL", "CD"], output_dir=self.root / "figures").is_file()
+            plot_series(
+                table,
+                x="Iteration",
+                columns=["CL", "CD"],
+                output_dir=self.root / "figures",
+            ).is_file()
         )
         main(["inspect", str(self.planar)])
-        main(["field", str(self.planar), "--field", "Pressure", "--output-dir", str(self.root / "cli")])
+        main(
+            [
+                "field",
+                str(self.planar),
+                "--field",
+                "Pressure",
+                "--output-dir",
+                str(self.root / "cli"),
+            ]
+        )
         self.assertTrue((self.root / "cli" / "Pressure.png").is_file())
         with self.assertRaises(SystemExit) as error:
             main(["inspect", str(table)])
