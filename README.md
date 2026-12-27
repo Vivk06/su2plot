@@ -68,9 +68,3 @@ The public Python interface is described in [docs/api.md](docs/api.md).
 `write_unstructured`, `extract_mesh_from_vtu`, `vtu_to_csv`, and
 `VtuFormatError`. VTU/VTP I/O has no VTK dependency. VTU Float32 values are
 for visualization; use the run's result records for reported values.
-
-## Development checks
-
-From the checkout, run `ruff check --no-cache .`,
-`ruff format --check --no-cache .` and
-`PYTHONPATH=src python -m unittest discover -s tests`.
